@@ -1,0 +1,5 @@
+# File generati da Python
+__pycache__/
+
+# Risultati delle scansioni: contengono IP e MAC della rete di casa
+risultati_scan_*/
