@@ -2,13 +2,14 @@
 
 Due script equivalenti per il **passo 1 (rete)** dell'analisi: individuano il
 videocitofono BTicino Classe 100X/300X sulla rete di casa e ne elencano le porte
-TCP aperte. Vanno eseguiti **sul tuo PC**, collegato alla stessa rete Wi-Fi del
-citofono.
+TCP aperte. Vanno eseguiti **sul tuo PC**, collegato alla stessa rete di casa
+del citofono (Wi-Fi o cavo). Scollega eventuali VPN: quando sono connesse
+possono deviare o bloccare il traffico verso i dispositivi di casa.
 
 | Script | Sistema | Requisiti | Collaudo |
 |---|---|---|---|
 | `scan_citofono.py` | Windows, macOS, Linux | Python 3.8 o successivo, solo libreria standard | collaudato su Linux con un citofono simulato e con output di esempio di Windows e macOS |
-| `scan-citofono.ps1` | Windows | PowerShell 5.1 (già presente in Windows 10/11) | non eseguito su Windows: scritto e controllato a mano |
+| `scan-citofono.ps1` | Windows | PowerShell 5.1 (già presente in Windows 10/11) | eseguito su Windows 11 contro un Classe 100X reale (firmware 2.x): scansione completa riuscita in circa 6 minuti |
 
 Non serve installare nulla, nemmeno nmap.
 
@@ -70,7 +71,8 @@ powershell -ExecutionPolicy Bypass -File .\scan-citofono.ps1 -Target 192.168.1.5
 ```
 
 `-ExecutionPolicy Bypass` vale solo per quel comando e non modifica le
-impostazioni di Windows.
+impostazioni di Windows. Con PowerShell la scansione completa dura circa
+6 minuti.
 
 ### Opzioni
 
@@ -103,7 +105,7 @@ il citofono non viene riconosciuto) e non viene salvato nei file.
 
 - Individuazione: al massimo un pacchetto UDP per indirizzo (253 su una rete /24).
 - Scansione completa: circa 65.000 tentativi di connessione TCP verso il solo
-  citofono, al massimo 500 al secondo, per 2-4 minuti. Sul firmware di serie il
+  citofono, al massimo 500 al secondo, per 2-6 minuti (PowerShell è il più lento). Sul firmware di serie il
   firewall del citofono li scarta. Meglio farla in un momento senza chiamate.
 
 ## Alternativa con nmap (facoltativa)

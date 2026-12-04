@@ -12,7 +12,8 @@ firmware modificati, video in locale), rischi di sicurezza e idee concrete.
 | Script di scansione della rete (Python e PowerShell, sola lettura) | [strumenti/](strumenti/) |
 | Istruzioni per usare gli script | [strumenti/LEGGIMI.md](strumenti/LEGGIMI.md) |
 
-**Stato:** la scansione della rete di casa (passo 1) va ancora eseguita dal
-PC collegato al Wi-Fi del citofono: vedi [strumenti/LEGGIMI.md](strumenti/LEGGIMI.md).
-I risultati vengono salvati in cartelle `risultati_scan_*`, escluse da git
-perché contengono indirizzi IP e MAC della rete.
+**Stato:** scansione della rete fatta il 4 dicembre 2026. Il citofono
+(firmware 2.x, app Home + Security) non espone alcuna porta TCP alla rete di
+casa: dettagli nel report, §1.4. I risultati grezzi delle scansioni finiscono
+in cartelle `risultati_scan_*`, escluse da git perché contengono indirizzi IP
+e MAC della rete.

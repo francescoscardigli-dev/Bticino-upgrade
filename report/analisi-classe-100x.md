@@ -1,57 +1,47 @@
 # BTicino Classe 100X16E: rete, progetti, sicurezza e idee
 
-*Analisi in sola lettura del 4 dicembre 2026. Nessuna impostazione, firmware o
-password del citofono è stata toccata; nessuna credenziale o exploit provato.*
+*Analisi in sola lettura del 4 dicembre 2026, aggiornata con la scansione della
+rete di casa fatta la sera stessa. Nessuna impostazione, firmware o password del
+citofono è stata toccata; nessuna credenziale o exploit provato.*
 
 ## In breve
 
-- **La scansione di rete non è ancora stata fatta.** Questa sessione gira in un
-  container cloud che non vede la tua rete di casa, e nessun tuo computer è
-  collegato. Ho preparato due script di sola lettura (cartella
-  [`strumenti/`](../strumenti/LEGGIMI.md)) che fanno il passo 1 dal tuo PC senza
-  installare nulla (nmap non serve).
-- **La prima cosa da capire è la generazione del tuo 100X**, perché decide
-  tutto il resto:
-  - **firmware 1.x**, app **Door Entry CLASSE100X**, cloud Legrand: unità
-    prodotte prima di giugno 2023;
-  - **firmware 2.x**, app **Home + Security**, cloud Netatmo: unità successive.
-
-  I due firmware non sono compatibili tra loro e Legrand, per ora, non prevede
-  una migrazione.
-- **Senza toccare il citofono** puoi già portarlo in Home Assistant via cloud:
-  apertura porta, luce scale e, a seconda del progetto, campanello con foto e
-  video dal vivo.
-- **Modificare il firmware** (solo 1.x) dà controllo locale, RTSP e MQTT, ma
-  comporta il rischio di bloccare il dispositivo, la perdita della garanzia e,
-  di norma, la fine degli aggiornamenti ufficiali. È un passo da decidere a parte.
-- **Sicurezza:** non risultano CVE pubbliche per Classe 100X/300X. Secondo la
-  documentazione dei progetti community, il firmware 1.x di serie espone poco
-  alla LAN. I punti deboli più probabili sono l'account cloud e le modifiche
-  fatte in casa.
+- **Il tuo citofono è di seconda generazione:** usi l'app **Home + Security**,
+  quindi firmware 2.x e cloud Netatmo. La prima generazione, prodotta prima di
+  giugno 2023, usa invece l'app Door Entry e il firmware 1.x; i due firmware non
+  sono compatibili tra loro.
+- **Dalla rete di casa non espone nulla:** la scansione completa di 65.535 porte
+  TCP non ha trovato nessuna porta aperta. Il citofono parla solo con il cloud
+  Netatmo, in uscita. Resta da escludere un'interferenza della VPN del PC (§1.4).
+- **Il firmware non è modificabile:** per il 2.x non esistono metodi pubblici,
+  quindi i progetti con firmware modificato (§3.2) non ti riguardano. Per la
+  sicurezza è un bene.
+- **Per fare di più serve Home Assistant**, che oggi non hai: l'integrazione
+  `bticino_intercom` funziona proprio con il 2.x, via cloud, senza toccare il
+  citofono (§5).
+- **Sicurezza:** non risultano CVE pubbliche per Classe 100X/300X e la
+  scansione non ha trovato servizi esposti. Il punto da proteggere è l'account
+  Netatmo, insieme al router.
 
 ---
 
 ## 1. Rete
 
-### 1.1 Cosa è stato possibile fare da qui
+### 1.1 La tua rete
+
+Dati raccolti con lo script `scan-citofono.ps1` eseguito sul PC di casa
+(Windows 11) il 4 dicembre 2026. Il MAC completo del citofono non è riportato
+perché questo repository è pubblico.
 
 | Voce | Risultato |
 |---|---|
-| Rete vista da questa sessione | `192.0.2.0/24`, gateway `192.0.2.1`: è la rete di test del container cloud, non la tua |
-| Computer tuo collegato | nessuno |
-| IP del PC, subnet, gateway di casa | **da rilevare** con lo script |
-| IP e MAC del citofono | **da rilevare** con lo script |
-| Porte e servizi del citofono | **da rilevare** con lo script |
+| PC | Windows 11, collegato via Ethernet |
+| Rete di casa | `192.168.1.0/24`, gateway (router) `192.168.1.254` |
+| Citofono | `192.168.1.55`, MAC con prefisso BTicino `00:03:50`, riconosciuto in automatico |
+| Generazione | 2.x (app Home + Security) |
+| Porte TCP aperte verso la LAN | **nessuna** su 65.535 (dettagli al §1.4) |
 
-Due modi per completare il passo 1:
-
-1. **Esegui lo script sul PC** e incollami `report.txt` (istruzioni in
-   [`strumenti/LEGGIMI.md`](../strumenti/LEGGIMI.md)). Sequenza: `--discover-only`,
-   poi `--quick` sull'IP trovato, poi la scansione completa (2-4 minuti).
-2. **Continua il lavoro in una sessione di Claude Code che gira sul tuo PC**:
-   l'app desktop di Claude, oppure `claude remote-control` in un terminale
-   aperto nella cartella del progetto (la sessione compare poi nell'app Claude
-   Code). Lì i comandi girano sul PC e ognuno lo approvi tu.
+Per ripetere la verifica: [`strumenti/LEGGIMI.md`](../strumenti/LEGGIMI.md).
 
 ### 1.2 Come si riconosce il citofono
 
@@ -64,9 +54,10 @@ Due modi per completare il passo 1:
 - **Dal citofono stesso:** il menu delle impostazioni Wi-Fi mostra l'indirizzo
   IP; lo trovi anche nell'elenco DHCP del router.
 
-### 1.3 Cosa aspettarsi (da verificare con la tua scansione)
+### 1.3 Come si presenta in rete il firmware 1.x (per confronto)
 
-Valori misurati dai progetti community su un **100X16E (344682), firmware 1.5.8**.
+Valori misurati dai progetti community su un **100X16E (344682), firmware 1.5.8**,
+cioè sulla generazione precedente alla tua.
 Il firewall interno del citofono ha politica `INPUT DROP` e le regole vengono
 ricostruite a ogni riavvio
 ([jorgeavlobo, PROTOCOL.md §2](https://github.com/jorgeavlobo/bticino-classe100x-ha/blob/HEAD/docs/PROTOCOL.md);
@@ -86,13 +77,50 @@ ricostruite a ogni riavvio
 | RTSP (554, 8554, 6554) | streaming video | **assente**: sul 100X di serie il video passa solo nelle chiamate SIP/SRTP |
 
 Per il **firmware 2.x (Netatmo)** non ho trovato misure pubbliche delle porte:
-le scopriremo con la scansione. Il video lì passa via WebRTC, con segnalazione
-tramite il cloud Netatmo
+la tua scansione (§1.4) è il primo dato concreto. Il video lì passa via WebRTC,
+con segnalazione tramite il cloud Netatmo
 ([bticino_intercom, "How it works"](https://github.com/k-the-hidden-hero/bticino_intercom#how-it-works)).
 
 Gli script annotano da soli gli scostamenti da questo quadro: SSH aperto,
 OpenWebNet raggiungibile, porte interne visibili, porte tipiche dei firmware
 modificati (8080, 6554, 1984, 8091).
+
+### 1.4 Risultato sul tuo 100X (firmware 2.x)
+
+| Voce | Valore |
+|---|---|
+| Porte TCP provate | tutte, da 1 a 65.535: connessioni semplici, senza login |
+| Durata | 345 secondi |
+| Aperte | **0** |
+| Chiuse | 0 |
+| Senza risposta | 65.535 |
+
+**Cosa significa**
+
+- Il citofono scarta in silenzio ogni connessione TCP in arrivo dalla rete di
+  casa. Non ci sono interfaccia web, SSH, OpenWebNet né RTSP, e nemmeno la
+  porta SIP 5061 che sul firmware 1.x è aperta: il 2.x è ancora più chiuso.
+- È coerente con il funzionamento del 2.x: è il citofono ad aprire le
+  connessioni verso il cloud Netatmo. Il video passa via WebRTC, con la
+  segnalazione attraverso il cloud e il flusso diretto o tramite server di
+  appoggio (STUN/TURN), su porte UDP negoziate di volta in volta.
+- Per la sicurezza è il risultato migliore: dalla LAN non c'è nulla da
+  attaccare via TCP. Per l'integrazione vuol dire che non esiste un accesso
+  locale: tutto passa dal cloud, e infatti l'unica integrazione possibile per
+  il 2.x (`bticino_intercom`) usa il cloud.
+
+**Limiti della verifica**
+
+- Solo TCP: le porte UDP non sono state provate. Una scansione UDP è lenta e
+  poco affidabile, e qui non serve.
+- Su Windows una porta chiusa può risultare "senza risposta", quindi chiuse e
+  filtrate non si distinguono. Conta che nessuna sia aperta.
+- Sul PC risultava un'interfaccia VPN con un indirizzo assegnato. Se la VPN era
+  connessa, potrebbe aver deviato o bloccato il traffico verso il citofono. Due
+  indizi fanno pensare di no: il MAC del citofono era nella tabella ARP del PC
+  e non ci sono stati errori di connessione. Non sono però una prova: per
+  esserne certi basta ripetere la scansione rapida (`-Quick`, pochi secondi) a
+  VPN scollegata.
 
 ## 2. Prima di tutto: quale generazione hai?
 
@@ -104,7 +132,10 @@ modificati (8080, 6554, 1984, 8091).
 | Data di produzione | prima di giugno 2023 | da giugno 2023 |
 | Firmware modificabile | sì, con i progetti community | no, nessun metodo pubblico |
 
-Dove guardare:
+**Il tuo è di generazione 2:** usi Home + Security, che funziona solo con il
+firmware 2.x.
+
+Dove guardare, in generale:
 
 - **Sul citofono o nell'app:** secondo la guida Legrand, se l'interfaccia
   mostra 1.x si usa Door Entry, se mostra 2.x Home + Security. Nell'app Door
@@ -135,6 +166,10 @@ informazioni vengono dagli estratti del motore di ricerca.
 Stato al 4/12/2026, rilevato con l'API di ricerca di GitHub (data dell'ultimo
 push e stelle). Una panoramica comparativa utile è
 [bticinoresearch/projects](https://github.com/bticinoresearch/projects).
+
+**Per il tuo citofono (2.x)** contano solo i progetti via cloud Netatmo del
+§3.1, in pratica `bticino_intercom`, che richiede Home Assistant. Il resto vale
+per la prima generazione e resta qui come riferimento.
 
 ### 3.1 Senza modificare il citofono (via cloud)
 
@@ -189,6 +224,9 @@ r0bb10/BTicino-GO-Companion (archiviato).
 | 1.x, nessuna modifica | sì, dal vivo, in HA o Apple Casa | chiamata SIP/SRTP come fa l'app, con account e certificato forniti dal cloud Legrand (`bordeo/ha-bticino-c100x`, plugin Scrypted di bordeo) |
 | 1.x, firmware modificato | sì, **RTSP locale** | c300x-controller (`rtsp://IP:6554/doorbell`), go2rtc di intercom-firmware-tool, bridge di fquinto, invio del video di chiamata (daniel-sc v0.4.0) |
 
+Per il tuo 2.x vale la prima riga: la scansione conferma che non esiste un
+accesso video locale.
+
 ### 3.4 Dal forum Home Assistant
 
 *Pagine non apribili da questa sessione: sintesi dagli estratti di ricerca,
@@ -234,6 +272,8 @@ Cosa riportano gli utenti:
   ([Legrand Q&A](https://qna.legrand.com/hc/en-001/articles/44240146387217-How-is-the-data-security-of-my-Classe-300X-ensured)).
 - **Superficie in LAN ridotta sul firmware 1.x di serie** (tabella del §1.3):
   firewall restrittivo, OpenWebNet chiuso alla LAN, SSH non avviato.
+- **Superficie in LAN nulla sul tuo 2.x:** nessuna porta TCP raggiungibile
+  dalla rete di casa (§1.4).
 - **Aggiornamenti firmati:** l'aggiornamento via rete verifica una firma
   RSA-2048/SHA-256, quindi un firmware modificato si installa solo via USB, con
   accesso fisico al citofono
@@ -259,9 +299,19 @@ Cosa riportano gli utenti:
 
 ### 4.2 Problemi sulla tua rete
 
-Da valutare dopo la scansione. Gli script segnalano da soli i casi a rischio:
-SSH o OpenWebNet raggiungibili, porte interne visibili, servizi di firmware
-modificati.
+**Nessun problema trovato.** Il citofono non espone servizi TCP alla rete di
+casa e non ci sono indizi di firmware modificato (nessuna porta di SSH, MQTT,
+RTSP o API).
+
+Restano tre controlli da fare nel pannello del router, guardando senza
+cambiare nulla:
+
+1. **Inoltro porte (port forwarding):** nessuna regola deve puntare
+   all'indirizzo del citofono.
+2. **UPnP:** se il router mostra l'elenco delle aperture automatiche,
+   verifica che non ce ne siano per il citofono. Un'apertura lì vorrebbe dire
+   una porta raggiungibile da Internet.
+3. **Wi-Fi:** protezione WPA2 o WPA3, mai WEP o rete aperta.
 
 ### 4.3 Buone pratiche a costo zero
 
@@ -276,20 +326,30 @@ modificati.
 5. In Home Assistant: account dedicato, nessuna apertura automatica senza
    condizioni strette, conferma prima di aprire, accesso remoto solo via HTTPS.
 
-## 5. Idee concrete, dalla più semplice e sicura alla più avanzata
+## 5. Idee concrete per il tuo caso (2.x, senza Home Assistant)
 
-1. **Verifica e messa in sicurezza (nessun rischio).** Identifica la
-   generazione (§2), esegui gli script (§1) e applica le buone pratiche (§4.3).
-   Tempo: 30 minuti.
-2. **Home Assistant via cloud, senza toccare il citofono (rischio basso).**
-   - con **2.x**: `bticino_intercom` da HACS, con un account Netatmo dedicato
-     invitato alla casa. Ottieni campanello con foto, storico chiamate,
-     serratura, luce scale, video e conversazione da Chrome o Android;
-   - con **1.x**: `bticino-door-entry-v1` per apriporta e luce (semplice, ma
-     senza notifiche di chiamata e fermo da giugno), oppure
-     `bordeo/ha-bticino-c100x` per video e campanello (più completo ma molto
-     giovane). Provali con prudenza.
-3. **Automazioni utili (sopra l'idea 2).**
+Dalla più semplice e sicura alla più impegnativa.
+
+1. **Mettere in sicurezza account e rete (nessun rischio, 15 minuti).**
+   Password lunga e unica per l'account Netatmo, autenticazione a due fattori
+   se l'app la offre, controllo degli utenti e dei telefoni associati alla
+   casa. Nel router, i tre controlli del §4.2 e una prenotazione DHCP per
+   l'indirizzo del citofono.
+2. **Usare a fondo l'app Home + Security (nessun rischio).** Invita i
+   familiari con un account ciascuno invece di condividere la password: così
+   puoi togliere l'accesso a una persona sola. Controlla che le notifiche di
+   chiamata arrivino su tutti i telefoni giusti. Secondo BTicino sono
+   compatibili con il 100X anche le telecamere Smart Indoor e Outdoor e il
+   rilevatore di CO di Netatmo, gestiti nella stessa app.
+3. **Home Assistant con `bticino_intercom` (rischio basso, serve un
+   dispositivo sempre acceso).** Home Assistant va installato su un piccolo
+   computer acceso giorno e notte, per esempio Home Assistant Green o un
+   Raspberry Pi. Poi si aggiunge `bticino_intercom` da HACS, con un account
+   Netatmo dedicato invitato alla casa; il citofono non si tocca. Ottieni
+   l'evento di chiamata, foto e storico, apriporta, luce scale, video e
+   conversazione. Il video funziona su Chrome, Edge e Android, non su
+   iPhone/iPad, Safari e Firefox.
+4. **Automazioni (sopra l'idea 3).**
    - notifica sul telefono con foto e pulsante "Apri" con conferma;
    - registro delle chiamate perse;
    - al suono: luce d'ingresso accesa di sera, annuncio sugli altoparlanti di
@@ -299,28 +359,23 @@ modificati.
    I blueprint pronti sono in `bticino_intercom`. Evita l'apertura automatica
    a orario o con riconoscimento facciale: la porta va aperta solo da una
    persona che decide.
-4. **Apple Casa, Alexa, Google (rischio medio).** Esponi da Home Assistant il
-   campanello e la telecamera (bridge HomeKit di HA), oppure, con 1.x, usa il
-   plugin Scrypted di bordeo, che non richiede modifiche. Per l'apriporta
-   vocale imposta un PIN o una conferma, oppure non esporlo affatto.
-5. **Avanzato: firmware modificato, solo 1.x (rischio alto).** Ottieni
-   controllo locale senza cloud, RTSP per un NVR (es. Frigate), MQTT e
-   schermate di HA sul display. Lo strumento più mirato per il 100X è
-   `daniel-sc/bticino-c100x-firmware-tools` (macOS/Linux); su Windows
-   `jorgeavlobo/intercom-firmware-tool`. Prima di pensarci servono: un piano B
-   per aprire la porta, accettare la perdita della garanzia e degli
-   aggiornamenti ufficiali, una chiave SSH dedicata, nessuna esposizione su
-   Internet e una rete separata. **Da fare solo su tua decisione esplicita.**
+5. **Apple Casa, Alexa, Google (sopra l'idea 3, rischio medio).** Dalle fonti
+   non risulta un supporto diretto del 100X agli assistenti vocali. Con Home
+   Assistant puoi esporre campanello e telecamera, per esempio con il bridge
+   HomeKit. Per l'apriporta vocale imposta un PIN o una conferma, oppure non
+   esporlo affatto.
+
+**Firmware modificato:** non è un'opzione per il 2.x. Gli strumenti del §3.2
+valgono solo per la prima generazione.
 
 ## 6. Prossimi passi
 
-1. Dimmi **quale app usi** (Door Entry o Home + Security) e, se la vedi, la
-   versione firmware.
-2. Esegui `strumenti/scan_citofono.py` (o la versione PowerShell) e incollami
-   `report.txt`, oppure continua il lavoro in una sessione di Claude Code sul
-   tuo PC.
-3. Dimmi se hai già **Home Assistant** e dove gira (Raspberry, NAS, VM): così
-   scelgo con te l'idea 2 adatta.
+1. **Conferma a VPN spenta:** se durante la scansione la VPN del PC era
+   connessa, scollegala e rilancia la scansione rapida (`-Quick`, pochi
+   secondi). Se il risultato non cambia, il §1.4 è confermato.
+2. **Controlli nel router** del §4.2: inoltri, UPnP, protezione del Wi-Fi.
+3. **Home Assistant sì o no:** se ti interessa, il passo successivo è
+   scegliere dove installarlo e configurare `bticino_intercom` (idea 3).
 
 ---
 
@@ -369,5 +424,6 @@ questa sessione):
 [NVD CVE-2019-25244](https://nvd.nist.gov/vuln/detail/CVE-2019-25244) ·
 [INCIBE CVE-2022-46496](https://www.incibe.es/en/incibe-cert/early-warning/vulnerabilities/cve-2022-46496) ·
 [Home Assistant, pagina BTicino](https://home-assistant.io/integrations/bticino) ·
+[BTicino, Classe 300EOS e compatibilità con i prodotti Netatmo](https://www.bticino.com/products/door-entry-systems/2-wires-internal-solutions/classe-300eos-with-netatmo/features-and-benefits) ·
 thread del forum Home Assistant citati al §3.4 ·
 [pacchetto npm @scrypted/bticino](https://www.npmjs.com/package/@scrypted/bticino).
